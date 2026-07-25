@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Interactive Quiz Application for Organisationsstrukturen">
+  <title>Organisationsstrukturen Quiz</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+</head>
+<body>
+  <div id="app">
+    <!-- Toast Container -->
+    <div id="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+    <!-- Header -->
+    <header class="app-header">
+      <div class="header-brand">
+        <span class="logo" aria-hidden="true">📚</span>
+        <h1>Organisationsstrukturen Quiz</h1>
+      </div>
+      <nav class="header-nav" role="navigation" aria-label="Hauptnavigation">
+        <button class="nav-btn" data-screen="dashboard" aria-current="page">Dashboard</button>
+        <button class="nav-btn" data-screen="bank">Fragenkatalog</button>
+        <button class="nav-btn" data-screen="stats">Statistiken</button>
+        <button class="nav-btn" data-screen="settings">Einstellungen</button>
+      </nav>
+      <div class="header-actions">
+        <button id="theme-toggle" class="icon-btn" title="Dunkelmodus umschalten" aria-label="Dunkelmodus umschalten">
+          <span class="theme-icon-light">🌙</span>
+          <span class="theme-icon-dark">☀️</span>
+        </button>
+        <button id="fullscreen-btn" class="icon-btn" title="Vollbild" aria-label="Vollbild umschalten">⛶</button>
+      </div>
+    </header>
+
+    <main>
+      <!-- DASHBOARD SCREEN -->
+      <section id="screen-dashboard" class="screen active">
+        <div class="container">
+          <!-- Upload Area -->
+          <div id="upload-area" class="card upload-card">
+            <div class="upload-content">
+              <div class="upload-icon" aria-hidden="true">📄</div>
+              <h2>Word-Dokument hochladen</h2>
+              <p>Laden Sie Ihr .docx mit den Quizfragen hoch. Die Fragen werden automatisch erkannt.</p>
+              <label class="file-label">
+                <input type="file" id="file-input" accept=".docx" aria-label="Word-Datei auswählen">
+                <span class="btn btn-primary">Datei auswählen</span>
+              </label>
+              <div id="upload-loading" class="loading hidden">
+                <div class="spinner"></div>
+                <span>Dokument wird analysiert...</span>
+              </div>
+              <div id="upload-error" class="alert alert-error hidden" role="alert"></div>
+            </div>
+          </div>
+
+          <!-- Dashboard Content (hidden until upload) -->
+          <div id="dashboard-content" class="hidden">
+            <!-- Summary Cards -->
+            <div class="grid grid-4">
+              <div class="stat-card">
+                <div class="stat-value" id="dash-total">0</div>
+                <div class="stat-label">Fragen insgesamt</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-value" id="dash-sections">0</div>
+                <div class="stat-label">Übungen</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-value" id="dash-avg">0%</div>
+                <div class="stat-label">Ø Erfolgsquote</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-value" id="dash-streak">0</div>
+                <div class="stat-label">Aktuelle Serie</div>
+              </div>
+            </div>
+
+            <!-- Progress Overview -->
+            <div class="card">
+              <h3>📊 Lernfortschritt</h3>
+              <div class="progress-overview">
+                <div class="progress-item">
+                  <span>Gesamtfortschritt</span>
+                  <div class="progress-bar-bg">
+                    <div id="progress-total-bar" class="progress-bar-fill" style="width:0%"></div>
+                  </div>
+                  <span id="progress-total-text">0%</span>
+                </div>
+                <div id="section-progress-list" class="section-progress-list"></div>
+              </div>
+            </div>
+
+            <!-- Quiz Modes -->
+            <div class="card">
+              <h3>🎯 Quiz starten</h3>
+              <div class="quiz-modes">
+                <div class="mode-group">
+                  <label class="form-label">Bereich wählen</label>
+                  <select id="mode-select" class="form-select">
+                    <option value="all">Alle Fragen</option>
+                    <option value="random">Zufällige Auswahl (30 Fragen)</option>
+                    <option value="incorrect">Nur falsch beantwortete Fragen</option>
+                    <option value="bookmarks">Nur markierte Fragen</option>
+                  </select>
+                  <select id="section-select" class="form-select hidden">
+                    <option value="">Übung wählen...</option>
+                  </select>
+                </div>
+
+                <div class="mode-options">
+                  <label class="toggle-label">
+                    <input type="checkbox" id="opt-shuffle-questions" class="toggle-input">
+                    <span class="toggle-slider"></span>
+                    <span class="toggle-text">Fragenreihenfolge mischen</span>
+                  </label>
+                  <label class="toggle-label">
+                    <input type="checkbox" id="opt-shuffle-answers" class="toggle-input">
+                    <span class="toggle-slider"></span>
+                    <span class="toggle-text">Antworten mischen</span>
+                  </label>
+                  <label class="toggle-label">
+                    <input type="checkbox" id="opt-auto-advance" class="toggle-input">
+                    <span class="toggle-slider"></span>
+                    <span class="toggle-text">Automatisch weiter (2s)</span>
+                  </label>
+                </div>
+
+                <button id="start-quiz-btn" class="btn btn-primary btn-large">Quiz starten</button>
+              </div>
+            </div>
+
+            <!-- Resume Card -->
+            <div id="resume-card" class="card card-accent hidden">
+              <h3>⏳ Unterbrochenes Quiz gefunden</h3>
+              <p id="resume-text">Sie haben ein Quiz am laufen.</p>
+              <div class="btn-group">
+                <button id="resume-btn" class="btn btn-primary">Fortsetzen</button>
+                <button id="discard-btn" class="btn btn-secondary">Verwerfen</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- QUIZ SCREEN -->
+      <section id="screen-quiz" class="screen">
+        <div class="quiz-container">
+          <!-- Quiz Header -->
+          <div class="quiz-header">
+            <button id="quiz-exit" class="btn btn-icon" title="Quiz beenden" aria-label="Quiz beenden">✕</button>
+            <div class="quiz-meta">
+              <span id="quiz-progress-text">Frage 1 von 50</span>
+              <span id="quiz-timer" class="quiz-timer">⏱️ 00:00</span>
+            </div>
+            <button id="quiz-jump-btn" class="btn btn-icon" title="Zu Frage springen" aria-label="Zu Frage springen">#</button>
+          </div>
+
+          <!-- Progress Bar -->
+          <div class="progress-bar-bg">
+            <div id="quiz-progress-bar" class="progress-bar-fill" style="width:0%"></div>
+          </div>
+
+          <!-- Question Card -->
+          <div id="question-card" class="question-card" role="region" aria-label="Aktuelle Frage">
+            <div class="question-header">
+              <span id="question-section" class="badge">Übung 1</span>
+              <span id="question-number" class="badge badge-outline">Frage 1</span>
+            </div>
+            <h2 id="question-text" class="question-text">Fragentext wird geladen...</h2>
+
+            <div id="answers-container" class="answers-grid" role="group" aria-label="Antwortmöglichkeiten">
+              <!-- Buttons generated by JS -->
+            </div>
+
+            <div id="feedback-area" class="feedback-area hidden" role="status" aria-live="polite">
+              <div id="feedback-content" class="feedback-content"></div>
+            </div>
+          </div>
+
+          <!-- Quiz Navigation -->
+          <div class="quiz-nav">
+            <button id="nav-prev" class="btn btn-secondary" aria-label="Vorherige Frage">← Zurück</button>
+            <button id="nav-skip" class="btn btn-ghost" aria-label="Frage überspringen">Überspringen</button>
+            <button id="nav-next" class="btn btn-primary" aria-label="Nächste Frage">Weiter →</button>
+          </div>
+
+          <!-- Question Grid (bottom) -->
+          <div id="question-grid" class="question-grid" role="navigation" aria-label="Fragenübersicht"></div>
+        </div>
+      </section>
+
+      <!-- RESULTS SCREEN -->
+      <section id="screen-results" class="screen">
+        <div class="container narrow">
+          <div class="card results-card">
+            <h2>🎉 Quiz abgeschlossen!</h2>
+            <div id="confetti-canvas-container"></div>
+
+            <div class="results-summary">
+              <div class="result-circle">
+                <svg viewBox="0 0 36 36" class="circular-chart">
+                  <path class="circle-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                  <path id="result-circle-fill" class="circle-fill" stroke-dasharray="0, 100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                  <text x="18" y="20.35" class="circle-text" id="result-percent">0%</text>
+                </svg>
+              </div>
+              <div class="results-grades">
+                <div class="grade-item">
+                  <span class="grade-label">Note</span>
+                  <span id="result-grade" class="grade-value">-</span>
+                </div>
+                <div class="grade-item">
+                  <span class="grade-label">Zeit</span>
+                  <span id="result-time" class="grade-value">00:00</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-3 results-stats">
+              <div class="result-box correct">
+                <div id="res-correct" class="res-number">0</div>
+                <div class="res-label">Richtig</div>
+              </div>
+              <div class="result-box incorrect">
+                <div id="res-incorrect" class="res-number">0</div>
+                <div class="res-label">Falsch</div>
+              </div>
+              <div class="result-box skipped">
+                <div id="res-skipped" class="res-number">0</div>
+                <div class="res-label">Übersprungen</div>
+              </div>
+            </div>
+
+            <div class="results-details">
+              <div class="detail-row"><span>Ø Zeit pro Frage:</span><span id="res-avg-time">-</span></div>
+              <div class="detail-row"><span>Längste richtige Serie:</span><span id="res-best-streak">-</span></div>
+              <div class="detail-row"><span>Längste falsche Serie:</span><span id="res-worst-streak">-</span></div>
+            </div>
+
+            <div class="chart-container">
+              <canvas id="pie-chart" width="300" height="300" aria-label="Kreisdiagramm Ergebnisse"></canvas>
+              <canvas id="bar-chart" width="400" height="300" aria-label="Balkendiagramm nach Übung"></canvas>
+            </div>
+
+            <div class="btn-group btn-group-wrap">
+              <button id="res-review-btn" class="btn btn-primary">Antworten überprüfen</button>
+              <button id="res-retry-btn" class="btn btn-secondary">Falsch beantwortete üben</button>
+              <button id="res-dashboard-btn" class="btn btn-ghost">Zum Dashboard</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- REVIEW SCREEN -->
+      <section id="screen-review" class="screen">
+        <div class="container">
+          <div class="review-header">
+            <h2>🔍 Antworten überprüfen</h2>
+            <div class="review-filters">
+              <button class="filter-btn active" data-filter="all">Alle</button>
+              <button class="filter-btn" data-filter="incorrect">Nur Falsch</button>
+              <button class="filter-btn" data-filter="skipped">Nur Übersprungen</button>
+            </div>
+          </div>
+          <div id="review-list" class="review-list"></div>
+          <div class="review-actions">
+            <button id="review-back-btn" class="btn btn-secondary">Zurück zur Auswertung</button>
+            <button id="review-dashboard-btn" class="btn btn-ghost">Dashboard</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- BANK SCREEN -->
+      <section id="screen-bank" class="screen">
+        <div class="container">
+          <div class="bank-header">
+            <h2>📖 Fragenkatalog</h2>
+            <div class="bank-toolbar">
+              <input type="text" id="bank-search" class="form-input" placeholder="Fragen durchsuchen..." aria-label="Fragen durchsuchen">
+              <select id="bank-filter-section" class="form-select">
+                <option value="">Alle Übungen</option>
+              </select>
+              <select id="bank-filter-status" class="form-select">
+                <option value="">Alle Status</option>
+                <option value="correct">Richtig beantwortet</option>
+                <option value="incorrect">Falsch beantwortet</option>
+                <option value="unanswered">Unbeantwortet</option>
+                <option value="bookmarked">Markiert</option>
+              </select>
+            </div>
+          </div>
+          <div id="bank-list" class="bank-list"></div>
+        </div>
+      </section>
+
+      <!-- STATS SCREEN -->
+      <section id="screen-stats" class="screen">
+        <div class="container">
+          <h2>📈 Langzeitstatistiken</h2>
+          <div class="grid grid-4">
+            <div class="stat-card"><div class="stat-value" id="lt-quizzes">0</div><div class="stat-label">Quizze absolviert</div></div>
+            <div class="stat-card"><div class="stat-value" id="lt-avg">0%</div><div class="stat-label">Ø Erfolgsquote</div></div>
+            <div class="stat-card"><div class="stat-value" id="lt-best">0%</div><div class="stat-label">Beste Quote</div></div>
+            <div class="stat-card"><div class="stat-value" id="lt-total">0</div><div class="stat-label">Fragen beantwortet</div></div>
+          </div>
+
+          <div class="card">
+            <h3>Häufig falsch beantwortete Fragen</h3>
+            <div id="missed-list" class="missed-list"></div>
+          </div>
+
+          <div class="card">
+            <h3>Verlauf</h3>
+            <div class="chart-wrap">
+              <canvas id="history-chart" width="600" height="250" aria-label="Verlaufsdiagramm"></canvas>
+            </div>
+          </div>
+
+          <div class="btn-group">
+            <button id="export-csv-btn" class="btn btn-secondary">CSV exportieren</button>
+            <button id="export-json-btn" class="btn btn-secondary">JSON exportieren</button>
+            <button id="import-json-btn" class="btn btn-secondary">JSON importieren</button>
+            <input type="file" id="import-file" class="hidden" accept=".json">
+            <button id="reset-stats-btn" class="btn btn-danger">Alle Daten löschen</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- SETTINGS SCREEN -->
+      <section id="screen-settings" class="screen">
+        <div class="container narrow">
+          <div class="card">
+            <h2>⚙️ Einstellungen</h2>
+
+            <div class="setting-row">
+              <span>Automatisch weiter nach Antwort</span>
+              <label class="toggle-label">
+                <input type="checkbox" id="set-auto-advance" class="toggle-input">
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+            <div class="setting-row">
+              <span>Antworten sofort anzeigen</span>
+              <label class="toggle-label">
+                <input type="checkbox" id="set-show-feedback" class="toggle-input" checked>
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+            <div class="setting-row">
+              <span>Soundeffekte</span>
+              <label class="toggle-label">
+                <input type="checkbox" id="set-sound" class="toggle-input">
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+            <div class="setting-row">
+              <span>Konfetti bei >90%</span>
+              <label class="toggle-label">
+                <input type="checkbox" id="set-confetti" class="toggle-input" checked>
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+
+            <hr class="divider">
+
+            <div class="setting-row">
+              <span>Gespeicherte Fragen löschen</span>
+              <button id="clear-questions-btn" class="btn btn-small btn-danger">Löschen</button>
+            </div>
+            <div class="setting-row">
+              <span>Alle Statistiken zurücksetzen</span>
+              <button id="clear-stats-btn" class="btn btn-small btn-danger">Zurücksetzen</button>
+            </div>
+            <div class="setting-row">
+              <span>Gesamten Fortschritt zurücksetzen</span>
+              <button id="clear-all-btn" class="btn btn-small btn-danger">Alles löschen</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- MODALS -->
+    <div id="modal-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true">
+      <!-- Resume Modal -->
+      <div id="modal-resume" class="modal hidden">
+        <h3>⏳ Quiz fortsetzen?</h3>
+        <p id="modal-resume-text">Sie haben ein unterbrochenes Quiz. Möchten Sie fortfahren?</p>
+        <div class="modal-actions">
+          <button id="modal-resume-yes" class="btn btn-primary">Fortsetzen</button>
+          <button id="modal-resume-no" class="btn btn-secondary">Neu starten</button>
+        </div>
+      </div>
+
+      <!-- Jump Modal -->
+      <div id="modal-jump" class="modal hidden">
+        <h3>Zu Frage springen</h3>
+        <div id="jump-grid" class="jump-grid"></div>
+        <div class="modal-actions">
+          <button id="modal-jump-close" class="btn btn-secondary">Schließen</button>
+        </div>
+      </div>
+
+      <!-- Confirm Modal -->
+      <div id="modal-confirm" class="modal hidden">
+        <h3 id="confirm-title">Bestätigen</h3>
+        <p id="confirm-text">Sind Sie sicher?</p>
+        <div class="modal-actions">
+          <button id="confirm-yes" class="btn btn-primary">Ja</button>
+          <button id="confirm-no" class="btn btn-secondary">Abbrechen</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Confetti Canvas -->
+    <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
+  </div>
+
+  <script src="storage.js"></script>
+  <script src="parser.js"></script>
+  <script src="statistics.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
